@@ -49,7 +49,7 @@ const CAPABILITIES = {
 
 export default function InteractiveBiology() {
   const [activeItem, setActiveItem] = useState<CapType>(null);
-  const [hoveredItem, setHoveredItem] = useState<CapType>(null);
+  const [hoveredItem, setHoveredItem] = useState<CapType | 'target'>(null);
   const [droppedItem, setDroppedItem] = useState<CapType>(null);
   
   const targetRef = useRef<HTMLDivElement>(null);

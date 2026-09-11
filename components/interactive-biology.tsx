@@ -1,9 +1,14 @@
 'use client';
-import { useState, useRef, useEffect, MouseEvent, TouchEvent } from 'react';
+import { useState, useRef, useEffect, PointerEvent } from 'react';
 import TissueCultureIcon from './svg/tissue-culture-icon';
 import MushroomIcon from './svg/mushroom-icon';
 import OilBottleIcon from './svg/oil-bottle-icon';
 import NanoGelDropletIcon from './svg/nano-gel-droplet-icon';
+
+import TissueCultureXray from './svg/tissue-culture-xray';
+import MushroomXray from './svg/mushroom-xray';
+import OilBottleXray from './svg/oil-bottle-xray';
+import NanoGelXray from './svg/nano-gel-xray';
 
 type CapType = 'plant' | 'mushroom' | 'oil' | 'nano' | null;
 
@@ -12,25 +17,33 @@ const CAPABILITIES = {
     id: 'plant',
     label: 'PLANT TISSUE CULTURE',
     description: 'Advanced in-vitro propagation for robust, disease-free plant genetics.',
-    Icon: TissueCultureIcon
+    Icon: TissueCultureIcon,
+    Xray: TissueCultureXray,
+    positionClass: 'top-[calc(50%-180px)] left-[calc(50%-150px)] md:top-[calc(50%-260px)] md:left-[calc(50%-260px)]'
   },
   mushroom: {
     id: 'mushroom',
     label: 'MUSHROOM CULTIVATION',
     description: 'Specialized cultivation of premium fungal cultures.',
-    Icon: MushroomIcon
+    Icon: MushroomIcon,
+    Xray: MushroomXray,
+    positionClass: 'top-[calc(50%-180px)] right-[calc(50%-150px)] md:top-[calc(50%-260px)] md:right-[calc(50%-260px)]'
   },
   oil: {
     id: 'oil',
     label: 'BOTANICAL OILS',
     description: 'Pure, potent botanical oils expertly extracted.',
-    Icon: OilBottleIcon
+    Icon: OilBottleIcon,
+    Xray: OilBottleXray,
+    positionClass: 'bottom-[calc(50%-180px)] left-[calc(50%-150px)] md:bottom-[calc(50%-260px)] md:left-[calc(50%-260px)]'
   },
   nano: {
     id: 'nano',
     label: 'NANO GEL + EXTRACTS',
     description: 'Advanced nano-emulsions and precision compounding.',
-    Icon: NanoGelDropletIcon
+    Icon: NanoGelDropletIcon,
+    Xray: NanoGelXray,
+    positionClass: 'bottom-[calc(50%-180px)] right-[calc(50%-150px)] md:bottom-[calc(50%-260px)] md:right-[calc(50%-260px)]'
   }
 };
 
@@ -40,8 +53,8 @@ export default function InteractiveBiology() {
   const [droppedItem, setDroppedItem] = useState<CapType>(null);
   
   const targetRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
   
-  // Positional state for dragging
   const [positions, setPositions] = useState<Record<string, {x: number, y: number, dragging: boolean}>>({
     plant: { x: 0, y: 0, dragging: false },
     mushroom: { x: 0, y: 0, dragging: false },
@@ -51,32 +64,20 @@ export default function InteractiveBiology() {
 
   const startPos = useRef({ x: 0, y: 0 });
 
-  const handlePointerDown = (id: CapType, e: React.PointerEvent | React.TouchEvent) => {
+  const handlePointerDown = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
     if(!id) return;
     
-    // Prevent default touch behavior to stop scrolling while dragging
-    if (e.type === 'touchstart' && e.cancelable) {
-       // e.preventDefault(); // handled at document level if needed
-    }
-
-    let clientX, clientY;
-    if ('touches' in e) {
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
-    } else {
-      clientX = (e as React.PointerEvent).clientX;
-      clientY = (e as React.PointerEvent).clientY;
-    }
+    // Explicit pointer capture
+    e.currentTarget.setPointerCapture(e.pointerId);
 
     setActiveItem(id);
-    // If it was already dropped, reset it
     if(droppedItem === id) {
       setDroppedItem(null);
     }
     
     startPos.current = {
-      x: clientX - positions[id].x,
-      y: clientY - positions[id].y
+      x: e.clientX - positions[id].x,
+      y: e.clientY - positions[id].y
     };
     
     setPositions(prev => ({
@@ -85,57 +86,45 @@ export default function InteractiveBiology() {
     }));
   };
 
-  const handlePointerMove = (e: React.PointerEvent | React.TouchEvent) => {
-    if (!activeItem || !positions[activeItem].dragging) return;
+  const handlePointerMove = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
+    if (activeItem !== id || !positions[id].dragging) return;
     
-    let clientX, clientY;
-    if ('touches' in e) {
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
-    } else {
-      clientX = (e as React.PointerEvent).clientX;
-      clientY = (e as React.PointerEvent).clientY;
-    }
-
-    const newX = clientX - startPos.current.x;
-    const newY = clientY - startPos.current.y;
+    const newX = e.clientX - startPos.current.x;
+    const newY = e.clientY - startPos.current.y;
 
     setPositions(prev => ({
       ...prev,
-      [activeItem]: { ...prev[activeItem], x: newX, y: newY }
+      [id]: { ...prev[id], x: newX, y: newY }
     }));
 
-    checkIntersection(newX, newY, activeItem);
+    checkIntersection(id);
   };
 
-  const handlePointerUp = () => {
-    if (!activeItem) return;
+  const handlePointerUp = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
+    if (activeItem !== id) return;
     
+    e.currentTarget.releasePointerCapture(e.pointerId);
+
     setPositions(prev => ({
       ...prev,
-      [activeItem]: { ...prev[activeItem], dragging: false }
+      [id]: { ...prev[id], dragging: false }
     }));
 
     if (hoveredItem === 'target') {
-      snapToCenter(activeItem);
+      snapToCenter(id);
     } else {
-      returnToOrigin(activeItem);
+      returnToOrigin(id);
     }
 
     setActiveItem(null);
     setHoveredItem(null);
   };
 
-  const checkIntersection = (x: number, y: number, id: string) => {
+  const checkIntersection = (id: string) => {
     if (!targetRef.current) return;
     
-    // Simplified collision detection based on bounding rects
-    // To properly calculate the item's rect mid-drag, we use the activeItem ref or just math
     const targetRect = targetRef.current.getBoundingClientRect();
-    
-    // We assume item is 120x120. We need to find its current center absolute position.
-    // Instead of doing full DOM rects during render cycle, we can just grab the DOM node.
-    const itemEl = document.getElementById(`drag-item-${id}`);
+    const itemEl = itemRefs.current[id];
     if (!itemEl) return;
     
     const itemRect = itemEl.getBoundingClientRect();
@@ -147,7 +136,6 @@ export default function InteractiveBiology() {
     
     const dist = Math.hypot(targetCenterX - itemCenterX, targetCenterY - itemCenterY);
     
-    // Radius of target is 150px, snap radius is maybe 120px
     if (dist < 120) {
       setHoveredItem('target');
     } else {
@@ -157,16 +145,35 @@ export default function InteractiveBiology() {
 
   const snapToCenter = (id: CapType) => {
     if(!id) return;
-    setDroppedItem(id);
     
-    // Force coordinates to 0,0 relative to a central wrapper, 
-    // but since they are absolute positioned around the center, we need to calculate offset.
-    // Simpler: when droppedItem === id, we apply a specific CSS class that moves it to center via transform,
-    // overriding the inline style.
-    setPositions(prev => ({
-      ...prev,
-      [id]: { x: 0, y: 0, dragging: false }
-    }));
+    // Reset any previously dropped item back to origin
+    if (droppedItem && droppedItem !== id) {
+       returnToOrigin(droppedItem);
+    }
+    
+    const targetEl = targetRef.current;
+    const itemEl = itemRefs.current[id];
+    
+    if (targetEl && itemEl) {
+       const tRect = targetEl.getBoundingClientRect();
+       const iRect = itemEl.getBoundingClientRect();
+       
+       const iCenterX = iRect.left + iRect.width / 2;
+       const iCenterY = iRect.top + iRect.height / 2;
+       
+       const tCenterX = tRect.left + tRect.width / 2;
+       const tCenterY = tRect.top + tRect.height / 2;
+       
+       const dx = tCenterX - iCenterX;
+       const dy = tCenterY - iCenterY;
+       
+       setPositions(prev => ({
+         ...prev,
+         [id]: { x: prev[id].x + dx, y: prev[id].y + dy, dragging: false }
+       }));
+    }
+    
+    setDroppedItem(id);
   };
 
   const returnToOrigin = (id: CapType) => {
@@ -184,30 +191,13 @@ export default function InteractiveBiology() {
       if (droppedItem === id) {
         returnToOrigin(id);
       } else {
-        // Return others
-        if(droppedItem) returnToOrigin(droppedItem);
         snapToCenter(id);
       }
     }
   };
 
-  useEffect(() => {
-    // Add global event listeners for move/up to catch drags outside the elements
-    const handleMove = (e: Event) => handlePointerMove(e as unknown as React.PointerEvent);
-    const handleUp = () => handlePointerUp();
-    
-    window.addEventListener('mousemove', handleMove, {passive: false});
-    window.addEventListener('touchmove', handleMove, {passive: false});
-    window.addEventListener('mouseup', handleUp);
-    window.addEventListener('touchend', handleUp);
-    
-    return () => {
-      window.removeEventListener('mousemove', handleMove);
-      window.removeEventListener('touchmove', handleMove);
-      window.removeEventListener('mouseup', handleUp);
-      window.removeEventListener('touchend', handleUp);
-    };
-  }, [activeItem, handlePointerMove, handlePointerUp]);
+  // The active dropped item component
+  const ActiveXray = droppedItem ? CAPABILITIES[droppedItem].Xray : null;
 
   return (
     <div className="relative w-full h-full min-h-[600px] flex items-center justify-center overflow-visible">
@@ -233,9 +223,10 @@ export default function InteractiveBiology() {
             <p className="text-xs md:text-sm text-invitro-sage">Cultivate. Extract. Refine.<br/>Drag or Select an item.</p>
           </div>
         ) : (
-          <div className="text-center animate-fade-in px-6">
-            <h3 className="text-lg md:text-xl font-bold text-invitro-green mb-3">{CAPABILITIES[droppedItem].label}</h3>
-            <p className="text-sm text-invitro-charcoal">{CAPABILITIES[droppedItem].description}</p>
+          <div className="text-center animate-fade-in px-6 w-full flex flex-col items-center justify-center h-full relative">
+            {ActiveXray && <ActiveXray className="absolute opacity-10 w-48 h-48 md:w-64 md:h-64 pointer-events-none" />}
+            <h3 className="text-lg md:text-xl font-bold text-invitro-green mb-3 z-10">{CAPABILITIES[droppedItem].label}</h3>
+            <p className="text-sm text-invitro-charcoal z-10">{CAPABILITIES[droppedItem].description}</p>
           </div>
         )}
       </div>
@@ -245,86 +236,33 @@ export default function InteractiveBiology() {
         const isDragging = positions[cap.id].dragging;
         const isDropped = droppedItem === cap.id;
         
-        // Base positioning logic
-        let baseClasses = "absolute w-24 h-24 md:w-32 md:h-32 flex flex-col items-center justify-center cursor-grab focus-visible:ring-4 focus-visible:ring-invitro-amber outline-none rounded-full z-20 ";
-        
-        // Positional classes (4 corners around the orbit)
-        if (cap.id === 'plant') baseClasses += "top-10 left-[10%] md:left-[20%] ";
-        if (cap.id === 'mushroom') baseClasses += "top-10 right-[10%] md:right-[20%] ";
-        if (cap.id === 'oil') baseClasses += "bottom-10 left-[10%] md:left-[20%] ";
-        if (cap.id === 'nano') baseClasses += "bottom-10 right-[10%] md:right-[20%] ";
-        
-        // States
-        if (isDragging) baseClasses += "cursor-grabbing scale-110 ";
-        else if (!isDropped) baseClasses += "hover:scale-105 float-anim delay-" + (index * 1000) + " ";
-        
-        if (isDropped) {
-          // Centered visually. We override the corner positioning by centering it.
-          // Wait, centering it relative to its corner origin via CSS is hard, we handle it via inline style transform below.
-        }
-
-        // Calculate dynamic transform
-        let transformStyle = '';
-        if (isDropped) {
-           // We need to translate it to the center. Since each starts at a corner, finding the exact transform is tricky.
-           // Instead of raw CSS offsets for the corners, we can position them at 50% 50% and use transform to move them to corners!
-           // This is MUCH cleaner for drag and drop. Let's adjust styles.
-        }
-
-        // Refactored Positioning: All items centered, then translated to corners.
-        // corners:
-        const cornerTransforms = {
-           plant: 'translate(-120%, -120%)',
-           mushroom: 'translate(120%, -120%)',
-           oil: 'translate(-120%, 120%)',
-           nano: 'translate(120%, 120%)'
-        };
-        
-        // For mobile
-        const cornerTransformsMobile = {
-           plant: 'translate(-90%, -140%)',
-           mushroom: 'translate(90%, -140%)',
-           oil: 'translate(-90%, 140%)',
-           nano: 'translate(90%, 140%)'
-        };
-
-        const transform = isDropped 
-          ? `translate(0px, 0px) scale(0)` // scale 0 to hide it once dropped in center, or scale 1 to sit in center. Let's hide it so the text shows clearly.
-          : isDragging 
-            ? `translate(calc(${cornerTransforms[cap.id as keyof typeof cornerTransforms]} + ${positions[cap.id].x}px), calc(${positions[cap.id].y}px))` 
-            : ``; // When idle, we apply cornerTransform via CSS classes for media queries
-
-        // We'll use a wrapper for the corner positions to make math easy.
-        
         return (
           <div 
             key={cap.id}
-            id={`drag-item-${cap.id}`}
-            className={`absolute top-1/2 left-1/2 w-24 h-24 md:w-32 md:h-32 -mt-12 -ml-12 md:-mt-16 md:-ml-16 z-20
-              ${isDragging ? 'cursor-grabbing' : 'cursor-grab hover:scale-105 transition-transform duration-300'}
+            className={`absolute w-24 h-24 md:w-32 md:h-32 z-20 ${cap.positionClass}
               ${!isDragging && !isDropped ? 'float-anim' : ''}
               ${isDropped ? 'opacity-0 scale-50 pointer-events-none' : 'opacity-100'}
             `}
             style={{
                transition: isDragging ? 'none' : 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-               transform: isDragging 
-                  ? `translate(${positions[cap.id].x}px, ${positions[cap.id].y}px)` 
-                  : 'translate(0,0)' // The corner layout is handled by a wrapper now
+               transform: `translate(${positions[cap.id].x}px, ${positions[cap.id].y}px) scale(${isDragging ? 1.1 : 1})`,
+               zIndex: isDragging ? 30 : 20
             }}
           >
             <div 
-              className={`absolute inset-0 flex flex-col items-center justify-center outline-none focus-visible:ring-4 ring-invitro-amber rounded-full
-                ${!isDragging && !isDropped ? `layout-${cap.id}` : ''}
-              `}
+              ref={el => { itemRefs.current[cap.id] = el }}
+              className={`absolute inset-0 flex flex-col items-center justify-center outline-none focus-visible:ring-4 ring-invitro-amber rounded-full bg-invitro-white/50 backdrop-blur-sm touch-none cursor-grab active:cursor-grabbing`}
               tabIndex={0}
               onPointerDown={(e) => handlePointerDown(cap.id as CapType, e)}
-              onTouchStart={(e) => handlePointerDown(cap.id as CapType, e)}
+              onPointerMove={(e) => handlePointerMove(cap.id as CapType, e)}
+              onPointerUp={(e) => handlePointerUp(cap.id as CapType, e)}
+              onPointerCancel={(e) => handlePointerUp(cap.id as CapType, e)}
               onKeyDown={(e) => handleKeyDown(e, cap.id as CapType)}
               role="button"
               aria-label={`Select ${cap.label}`}
             >
               <cap.Icon className="w-16 h-16 md:w-20 md:h-20 text-invitro-green drop-shadow-sm pointer-events-none" />
-              <span className="text-[10px] md:text-xs font-bold text-invitro-charcoal text-center mt-2 pointer-events-none bg-invitro-white/50 px-2 py-1 rounded">
+              <span className="text-[10px] md:text-xs font-bold text-invitro-charcoal text-center mt-2 pointer-events-none bg-invitro-white/80 px-2 py-1 rounded shadow-sm">
                 {cap.label}
               </span>
             </div>

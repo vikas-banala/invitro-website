@@ -87,7 +87,7 @@ export default function InteractiveBiology() {
   };
 
   const handlePointerMove = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
-    if (activeItem !== id || !positions[id].dragging) return;
+    if (!id || activeItem !== id || !positions[id].dragging) return;
     
     const newX = e.clientX - startPos.current.x;
     const newY = e.clientY - startPos.current.y;
@@ -101,7 +101,7 @@ export default function InteractiveBiology() {
   };
 
   const handlePointerUp = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
-    if (activeItem !== id) return;
+    if (!id || activeItem !== id) return;
     
     e.currentTarget.releasePointerCapture(e.pointerId);
 

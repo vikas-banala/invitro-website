@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useEffect, PointerEvent } from 'react';
+import { useState, useRef, PointerEvent } from 'react';
 import TissueCultureIcon from './svg/tissue-culture-icon';
 import MushroomIcon from './svg/mushroom-icon';
 import OilBottleIcon from './svg/oil-bottle-icon';
@@ -232,7 +232,7 @@ export default function InteractiveBiology() {
       </div>
 
       {/* Draggable Items */}
-      {Object.values(CAPABILITIES).map((cap, index) => {
+      {Object.values(CAPABILITIES).map((cap) => {
         const isDragging = positions[cap.id].dragging;
         const isDropped = droppedItem === cap.id;
         

@@ -33,7 +33,7 @@ export default function SiteFooter() {
         </div>
       </div>
       <div className="container mx-auto px-6 mt-12 pt-8 border-t border-invitro-sage/20 text-sm text-invitro-sage text-center">
-        &copy; {new Date().getFullYear()} INVITRO Bio-Systems. All rights reserved.
+        &copy; {new Date().getFullYear()} INVITRO Life Sciences. All rights reserved.
       </div>
     </footer>
   );

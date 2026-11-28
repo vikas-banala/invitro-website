@@ -1,51 +1,119 @@
-'use client';
-import { useState } from 'react';
+"use client";
 
-export default function ContactSection() {
+import { FormEvent, useState } from "react";
+import { useInView } from "@/lib/use-in-view";
+
+type FormState = {
+  name: string;
+  email: string;
+  company: string;
+  message: string;
+};
+
+const empty: FormState = { name: "", email: "", company: "", message: "" };
+
+export function ContactSection() {
+  const { ref, visible } = useInView<HTMLElement>();
+  const [values, setValues] = useState<FormState>(empty);
+  const [errors, setErrors] = useState<Partial<FormState>>({});
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextErrors: Partial<FormState> = {};
+    if (!values.name.trim()) nextErrors.name = "Enter your name.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+      nextErrors.email = "Enter a valid email address.";
+    }
+    if (!values.message.trim()) nextErrors.message = "Enter a short message.";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) return;
     setSubmitted(true);
   };
 
   return (
-    <section id="contact" className="py-24 bg-invitro-green text-invitro-white">
-      <div className="container mx-auto px-6 max-w-xl">
-        <h2 className="text-4xl font-bold mb-8 text-center text-invitro-amber">Partner With Us</h2>
-        
-        {submitted ? (
-          <div className="bg-invitro-white text-invitro-green p-8 rounded-lg text-center">
-            <h3 className="text-2xl font-bold mb-2">Message Sent</h3>
-            <p>Thank you for reaching out. Our team will contact you shortly.</p>
-            <button onClick={() => setSubmitted(false)} className="mt-6 text-sm underline text-invitro-sage">
-              Send another message
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <label htmlFor="name" className="block text-sm font-medium mb-2 text-invitro-white">Name</label>
-              <input required type="text" id="name" className="w-full px-4 py-3 bg-invitro-white/10 border border-invitro-sage/30 rounded focus:outline-none focus:border-invitro-amber text-invitro-white" />
-            </div>
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium mb-2 text-invitro-white">Email</label>
-              <input required type="email" id="email" className="w-full px-4 py-3 bg-invitro-white/10 border border-invitro-sage/30 rounded focus:outline-none focus:border-invitro-amber text-invitro-white" />
-            </div>
-            <div>
-              <label htmlFor="company" className="block text-sm font-medium mb-2 text-invitro-white">Company</label>
-              <input type="text" id="company" className="w-full px-4 py-3 bg-invitro-white/10 border border-invitro-sage/30 rounded focus:outline-none focus:border-invitro-amber text-invitro-white" />
-            </div>
-            <div>
-              <label htmlFor="message" className="block text-sm font-medium mb-2 text-invitro-white">Message</label>
-              <textarea required id="message" rows={4} className="w-full px-4 py-3 bg-invitro-white/10 border border-invitro-sage/30 rounded focus:outline-none focus:border-invitro-amber text-invitro-white"></textarea>
-            </div>
-            <button type="submit" className="w-full bg-invitro-amber text-invitro-charcoal font-bold py-3 px-6 rounded hover:bg-white transition-colors focus-visible:ring-4 focus-visible:ring-invitro-sage outline-none">
-              Send Message
-            </button>
-          </form>
-        )}
-      </div>
+    <section
+      ref={ref}
+      id="contact"
+      className={`content-section contact${visible ? " is-visible" : ""}`}
+    >
+      <div className="section-kicker">Contact</div>
+      <h2>Start a materials conversation.</h2>
+      {submitted ? (
+        <div className="form-success" role="status">
+          <h3>Message received.</h3>
+          <p>
+            Thank you, {values.name}. We will reply to {values.email} about your
+            enquiry. Backend email delivery can be connected later.
+          </p>
+        </div>
+      ) : (
+        <form className="contact-form" onSubmit={onSubmit} noValidate>
+          <label>
+            Name
+            <input
+              name="name"
+              autoComplete="name"
+              value={values.name}
+              aria-invalid={Boolean(errors.name)}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, name: event.target.value }))
+              }
+              required
+            />
+            {errors.name ? <span className="field-error">{errors.name}</span> : null}
+          </label>
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={values.email}
+              aria-invalid={Boolean(errors.email)}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, email: event.target.value }))
+              }
+              required
+            />
+            {errors.email ? <span className="field-error">{errors.email}</span> : null}
+          </label>
+          <label>
+            Company
+            <input
+              name="company"
+              autoComplete="organization"
+              value={values.company}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  company: event.target.value,
+                }))
+              }
+            />
+          </label>
+          <label>
+            Message
+            <textarea
+              name="message"
+              rows={5}
+              value={values.message}
+              aria-invalid={Boolean(errors.message)}
+              onChange={(event) =>
+                setValues((current) => ({
+                  ...current,
+                  message: event.target.value,
+                }))
+              }
+              required
+            />
+            {errors.message ? (
+              <span className="field-error">{errors.message}</span>
+            ) : null}
+          </label>
+          <button type="submit">Submit</button>
+        </form>
+      )}
     </section>
   );
 }

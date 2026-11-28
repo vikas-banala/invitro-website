@@ -1,24 +1,87 @@
-export default function TissueCultureIcon({ className }: { className?: string }) {
+type IconProps = {
+  className?: string;
+};
+
+const stroke = {
+  fill: "none" as const,
+  stroke: "currentColor",
+  strokeWidth: 1.2,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+};
+
+function TissueVesselRenderer() {
   return (
-    <svg viewBox="0 0 100 100" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {/* Test tube back glass */}
-      <path d="M35 20 L35 70 C35 82 65 82 65 70 L65 20" stroke="currentColor" strokeOpacity="0.3" />
-      {/* Roots */}
-      <path d="M50 80 Q45 85 40 82 M50 80 Q55 86 60 81 M50 75 Q42 79 48 83 M50 75 L50 45" stroke="#1A4331" />
-      {/* Nutrient Gel Layer */}
-      <path d="M36 65 Q50 62 64 65 L64 70 C64 80 36 80 36 70 Z" fill="#D99B58" fillOpacity="0.2" stroke="none" />
-      {/* Leaves with fine linework */}
-      <path d="M50 55 Q35 40 50 30 Q55 45 50 55" fill="#87A987" fillOpacity="0.4" stroke="#1A4331" />
-      <path d="M50 55 Q45 42 50 35" stroke="#1A4331" strokeWidth="1" />
-      <path d="M50 45 Q65 30 50 25 Q45 35 50 45" fill="#87A987" fillOpacity="0.2" stroke="#1A4331" />
-      <path d="M50 45 Q55 35 50 30" stroke="#1A4331" strokeWidth="1" />
-      {/* Test tube front glass */}
-      <path d="M35 20 L35 70 C35 82 65 82 65 70 L65 20" stroke="#1A4331" strokeWidth="3" />
-      <path d="M30 20 L70 20" stroke="#1A4331" strokeWidth="3" />
-      {/* Cap/Seal */}
-      <rect x="33" y="15" width="34" height="5" rx="2" fill="#2F3330" />
-      {/* Glass Reflection */}
-      <path d="M40 25 L40 60" stroke="#F7F5F0" strokeWidth="2" strokeOpacity="0.8" />
+    <g className="icon-vessel">
+      <path
+        fill="currentColor"
+        opacity="0.16"
+        d="M39 32h18l4 8v28c0 8-5.5 14-13 14s-13-6-13-14V40l4-8z"
+      />
+      <rect x="36" y="20" width="24" height="8" rx="1" {...stroke} />
+      <path {...stroke} d="M42 28v4" />
+      <path {...stroke} d="M54 28v4" />
+      <path
+        {...stroke}
+        d="M39 32h18l4 8v28c0 8-5.5 14-13 14s-13-6-13-14V40l4-8z"
+      />
+      <path {...stroke} d="M34 48h28" />
+      <path {...stroke} d="M36 56c8 3 16 3 24 0" opacity="0.7" />
+    </g>
+  );
+}
+
+function TissuePlantRenderer() {
+  return (
+    <g className="icon-plant">
+      <path d="M48 70V36" {...stroke} />
+      <path
+        fill="currentColor"
+        d="M48 46c-9-3-14-11-14-16 8 1 13 8 14 16z"
+      />
+      <path
+        fill="currentColor"
+        d="M48 42c8-2 15-9 16-15-9 2-14 8-16 15z"
+      />
+      <path
+        fill="currentColor"
+        d="M48 38c-5-8-4-16 2-20 1 8 2 14-2 20z"
+      />
+      <path {...stroke} d="M48 46c-6-2-10-8-10-12" />
+      <path {...stroke} d="M48 42c6-1 11-7 12-12" />
+    </g>
+  );
+}
+
+function TissueRootsRenderer() {
+  return (
+    <g className="icon-roots">
+      <path {...stroke} d="M48 70c-5 6-9 10-13 13" />
+      <path {...stroke} d="M48 70c1 8 5 12 10 15" />
+      <path {...stroke} d="M48 70c4 5 2 10-3 14" />
+      <path {...stroke} d="M48 72c-2 6 1 10 4 12" />
+    </g>
+  );
+}
+
+export function TissueCultureIcon({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 96 96"
+      role="img"
+      aria-labelledby="tissue-title tissue-desc"
+    >
+      <title id="tissue-title">Plant tissue culture vessel</title>
+      <desc id="tissue-desc">
+        A culture flask holding a plant cutting with visible roots and fine botanical linework.
+      </desc>
+      <TissueVesselRenderer />
+      <TissuePlantRenderer />
+      <TissueRootsRenderer />
+      <text className="icon-label" x="48" y="14" textAnchor="middle">
+        PLANT TISSUE CULTURE
+      </text>
     </svg>
-  )
+  );
 }

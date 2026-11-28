@@ -1,72 +1,78 @@
-'use client';
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
+"use client";
 
-export default function SiteHeader() {
+import { useEffect, useState } from "react";
+
+const LINKS = [
+  { href: "#about", label: "About" },
+  { href: "#capabilities", label: "Capabilities" },
+  { href: "#research", label: "Research" },
+  { href: "#products", label: "Products" },
+  { href: "#contact", label: "Contact" },
+];
+
+export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 50);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const navLinks = [
-    { name: 'About', href: '#about' },
-    { name: 'Capabilities', href: '#capabilities' },
-    { name: 'Research', href: '#research' },
-    { name: 'Products', href: '#products' },
-    { name: 'Contact', href: '#contact' }
-  ];
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <header className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled ? 'bg-invitro-white/90 backdrop-blur-md shadow-sm py-4' : 'bg-transparent py-6'}`}>
-      <div className="container mx-auto px-6 flex justify-between items-center">
-        <Link href="/" className="text-2xl font-bold text-invitro-green tracking-wider uppercase focus-visible:ring-2 focus-visible:ring-invitro-amber outline-none">
+    <header className={`site-header${scrolled ? " is-scrolled" : ""}`}>
+      <div className="site-header-inner">
+        <a className="wordmark" href="#top">
           INVITRO
-        </Link>
-        
-        {/* Desktop Nav */}
-        <nav className="hidden md:flex gap-8">
-          {navLinks.map((link) => (
-            <Link key={link.name} href={link.href} className="text-sm font-medium text-invitro-charcoal hover:text-invitro-green transition-colors relative group focus-visible:ring-2 focus-visible:ring-invitro-amber outline-none">
-              {link.name}
-              <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-invitro-amber transition-all duration-300 group-hover:w-full"></span>
-            </Link>
+        </a>
+        <nav className="site-nav" aria-label="Primary">
+          {LINKS.map((link) => (
+            <a key={link.href} href={link.href}>
+              <span>{link.label}</span>
+            </a>
           ))}
         </nav>
-
-        {/* Mobile Toggle */}
-        <button 
-          className="md:hidden text-invitro-charcoal focus-visible:ring-2 focus-visible:ring-invitro-amber outline-none"
-          onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label="Toggle Menu"
-          aria-expanded={mobileMenuOpen}
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-expanded={open}
+          aria-controls="mobile-nav"
+          onClick={() => setOpen((value) => !value)}
         >
-          <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" fill="none">
-            {mobileMenuOpen ? <path d="M18 6L6 18M6 6l12 12" /> : <path d="M3 12h18M3 6h18M3 18h18" />}
-          </svg>
+          <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
+          <span className="nav-toggle-bars" aria-hidden="true" />
         </button>
       </div>
-
-      {/* Mobile Menu */}
-      {mobileMenuOpen && (
-        <div className="md:hidden absolute top-full left-0 w-full bg-invitro-white border-t border-invitro-sage/20 py-4 shadow-lg">
-          <nav className="flex flex-col px-6 gap-4">
-            {navLinks.map((link) => (
-              <Link 
-                key={link.name} 
-                href={link.href} 
-                className="text-lg font-medium text-invitro-charcoal"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {link.name}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      )}
+      <div
+        id="mobile-nav"
+        className={`mobile-nav${open ? " is-open" : ""}`}
+        hidden={!open}
+      >
+        <nav aria-label="Mobile">
+          {LINKS.map((link) => (
+            <a key={link.href} href={link.href} onClick={() => setOpen(false)}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </div>
     </header>
   );
 }

@@ -1,28 +1,48 @@
-export default function SustainabilitySection() {
-  const points = [
-    'Controlled environments',
-    'Resource efficiency',
-    'Reduced agricultural waste',
-    'Responsible sourcing',
-    'Circular biological systems'
-  ];
+"use client";
+
+import { useInView } from "@/lib/use-in-view";
+
+const POINTS = [
+  {
+    title: "Controlled environments",
+    copy: "Culture rooms and fruiting chambers replace open-field variability with measured light, humidity, and sterile air.",
+  },
+  {
+    title: "Resource efficiency",
+    copy: "Small volumes of media and substrate produce high-density biological material without expanding agricultural acreage.",
+  },
+  {
+    title: "Reduced agricultural waste",
+    copy: "Spent substrate and unused plant tissue are returned to compost streams wherever the process allows.",
+  },
+  {
+    title: "Responsible sourcing",
+    copy: "Starter cultures are documented, and wild collection is limited to verified, non-threatened accessions.",
+  },
+  {
+    title: "Circular biological systems",
+    copy: "Extract residues and biomass leftovers feed the next cultivation cycle whenever quality standards permit.",
+  },
+];
+
+export function SustainabilitySection() {
+  const { ref, visible } = useInView<HTMLElement>();
 
   return (
-    <section className="py-24 bg-invitro-white border-t border-invitro-sage/20">
-      <div className="container mx-auto px-6">
-        <h2 className="text-4xl font-bold mb-12 text-center text-invitro-charcoal">Sustainability Commitment</h2>
-        <div className="max-w-2xl mx-auto bg-invitro-sage/10 p-8 rounded-lg">
-          <ul className="space-y-4">
-            {points.map(point => (
-              <li key={point} className="flex items-center text-lg text-invitro-charcoal">
-                <svg className="w-6 h-6 text-invitro-green mr-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                {point}
-              </li>
-            ))}
-          </ul>
-        </div>
+    <section
+      ref={ref}
+      id="sustainability"
+      className={`content-section sustainability${visible ? " is-visible" : ""}`}
+    >
+      <div className="section-kicker">Sustainability</div>
+      <h2>A laboratory that treats biology as a closed loop.</h2>
+      <div className="sustain-grid">
+        {POINTS.map((point) => (
+          <article key={point.title}>
+            <h3>{point.title}</h3>
+            <p>{point.copy}</p>
+          </article>
+        ))}
       </div>
     </section>
   );

@@ -1,274 +1,354 @@
-'use client';
-import { useState, useRef, PointerEvent } from 'react';
-import TissueCultureIcon from './svg/tissue-culture-icon';
-import MushroomIcon from './svg/mushroom-icon';
-import OilBottleIcon from './svg/oil-bottle-icon';
-import NanoGelDropletIcon from './svg/nano-gel-droplet-icon';
+"use client";
 
-import TissueCultureXray from './svg/tissue-culture-xray';
-import MushroomXray from './svg/mushroom-xray';
-import OilBottleXray from './svg/oil-bottle-xray';
-import NanoGelXray from './svg/nano-gel-xray';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import { BIO_CAPABILITIES, type BioId, type ObjectMotionState } from "@/lib/biology";
+import { CentralBioTarget } from "@/components/central-bio-target";
+import { DraggableBioObject } from "@/components/draggable-bio-object";
+import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 
-type CapType = 'plant' | 'mushroom' | 'oil' | 'nano' | null;
+type Point = { x: number; y: number };
 
-const CAPABILITIES = {
-  plant: {
-    id: 'plant',
-    label: 'PLANT TISSUE CULTURE',
-    description: 'Advanced in-vitro propagation for robust, disease-free plant genetics.',
-    Icon: TissueCultureIcon,
-    Xray: TissueCultureXray,
-    positionClass: 'top-[calc(50%-180px)] left-[calc(50%-150px)] md:top-[calc(50%-260px)] md:left-[calc(50%-260px)]'
-  },
-  mushroom: {
-    id: 'mushroom',
-    label: 'MUSHROOM CULTIVATION',
-    description: 'Specialized cultivation of premium fungal cultures.',
-    Icon: MushroomIcon,
-    Xray: MushroomXray,
-    positionClass: 'top-[calc(50%-180px)] right-[calc(50%-150px)] md:top-[calc(50%-260px)] md:right-[calc(50%-260px)]'
-  },
-  oil: {
-    id: 'oil',
-    label: 'BOTANICAL OILS',
-    description: 'Pure, potent botanical oils expertly extracted.',
-    Icon: OilBottleIcon,
-    Xray: OilBottleXray,
-    positionClass: 'bottom-[calc(50%-180px)] left-[calc(50%-150px)] md:bottom-[calc(50%-260px)] md:left-[calc(50%-260px)]'
-  },
-  nano: {
-    id: 'nano',
-    label: 'NANO GEL + EXTRACTS',
-    description: 'Advanced nano-emulsions and precision compounding.',
-    Icon: NanoGelDropletIcon,
-    Xray: NanoGelXray,
-    positionClass: 'bottom-[calc(50%-180px)] right-[calc(50%-150px)] md:bottom-[calc(50%-260px)] md:right-[calc(50%-260px)]'
-  }
-};
+const HIT_RATIO = 0.36;
+const MAGNET_RATIO = 0.52;
+const TAP_SLOP = 10;
 
-export default function InteractiveBiology() {
-  const [activeItem, setActiveItem] = useState<CapType>(null);
-  const [hoveredItem, setHoveredItem] = useState<CapType | 'target'>(null);
-  const [droppedItem, setDroppedItem] = useState<CapType>(null);
-  
-  const targetRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  
-  const [positions, setPositions] = useState<Record<string, {x: number, y: number, dragging: boolean}>>({
-    plant: { x: 0, y: 0, dragging: false },
-    mushroom: { x: 0, y: 0, dragging: false },
-    oil: { x: 0, y: 0, dragging: false },
-    nano: { x: 0, y: 0, dragging: false }
+function distance(a: Point, b: Point) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function layoutForWidth(width: number) {
+  const stacked = width < 720;
+  const compact = width < 1024;
+  const size = stacked ? 72 : compact ? 70 : 78;
+  const orbit = stacked ? 0 : compact ? 214 : 292;
+  const frame = stacked ? Math.min(width - 24, 360) : compact ? 520 : 654;
+  return { stacked, size, orbit, frame };
+}
+
+export function InteractiveBiology() {
+  const reducedMotion = usePrefersReducedMotion();
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [bounds, setBounds] = useState({ width: 654, height: 654 });
+  const [completedId, setCompletedId] = useState<BioId | null>(null);
+  const [nearTarget, setNearTarget] = useState(false);
+  const [states, setStates] = useState<Record<BioId, ObjectMotionState>>({
+    tissue: "idle",
+    mushroom: "idle",
+    oil: "idle",
+    nano: "idle",
+  });
+  const [positions, setPositions] = useState<Record<BioId, Point>>({
+    tissue: { x: 0, y: 0 },
+    mushroom: { x: 0, y: 0 },
+    oil: { x: 0, y: 0 },
+    nano: { x: 0, y: 0 },
   });
 
-  const startPos = useRef({ x: 0, y: 0 });
+  const dragRef = useRef<{
+    id: BioId;
+    pointerId: number;
+    grab: Point;
+    origin: Point;
+    moved: boolean;
+  } | null>(null);
+  const positionsRef = useRef(positions);
 
-  const handlePointerDown = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
-    if(!id) return;
-    
-    // Explicit pointer capture
-    e.currentTarget.setPointerCapture(e.pointerId);
+  const layout = layoutForWidth(bounds.width);
+  const center = useMemo<Point>(
+    () => ({ x: bounds.width / 2, y: layout.stacked ? layout.size + 36 : bounds.height / 2 }),
+    [bounds.height, bounds.width, layout.size, layout.stacked],
+  );
 
-    setActiveItem(id);
-    if(droppedItem === id) {
-      setDroppedItem(null);
+  const restPositions = useMemo(() => {
+    const next = {} as Record<BioId, Point>;
+    BIO_CAPABILITIES.forEach((item, index) => {
+      if (layout.stacked) {
+        const gap = 14;
+        const rowY = center.y + 168;
+        const total = layout.size * 4 + gap * 3;
+        const startX = (bounds.width - total) / 2;
+        next[item.id] = {
+          x: startX + index * (layout.size + gap),
+          y: rowY,
+        };
+        return;
+      }
+      const rad = (item.angle * Math.PI) / 180;
+      next[item.id] = {
+        x: center.x + Math.cos(rad) * layout.orbit - layout.size / 2,
+        y: center.y + Math.sin(rad) * layout.orbit - layout.size / 2,
+      };
+    });
+    return next;
+  }, [bounds.width, center.x, center.y, layout.orbit, layout.size, layout.stacked]);
+
+  useEffect(() => {
+    const node = stageRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (!rect) return;
+      setBounds({ width: rect.width, height: rect.height });
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const viewPosition = (id: BioId): Point => {
+    const state = states[id];
+    if (completedId === id && state !== "dragging") {
+      return {
+        x: center.x - layout.size / 2,
+        y: center.y - layout.size / 2,
+      };
     }
-    
-    startPos.current = {
-      x: e.clientX - positions[id].x,
-      y: e.clientY - positions[id].y
+    if (state === "dragging" || state === "snapping") {
+      return positions[id];
+    }
+    return restPositions[id];
+  };
+
+  const setState = (id: BioId, state: ObjectMotionState) => {
+    setStates((current) => ({ ...current, [id]: state }));
+  };
+
+  const snapToCenter = (id: BioId) => {
+    setCompletedId(id);
+    setNearTarget(false);
+    BIO_CAPABILITIES.forEach((item) => {
+      if (item.id === id) {
+        setState(item.id, "snapping");
+        setPositions((current) => ({
+          ...current,
+          [id]: {
+            x: center.x - layout.size / 2,
+            y: center.y - layout.size / 2,
+          },
+        }));
+        window.setTimeout(() => setState(id, "completed"), reducedMotion ? 0 : 480);
+      } else {
+        setState(item.id, "idle");
+        setPositions((current) => ({ ...current, [item.id]: restPositions[item.id] }));
+      }
+    });
+  };
+
+  const returnHome = (id: BioId) => {
+    setNearTarget(false);
+    setState(id, "snapping");
+    setPositions((current) => ({ ...current, [id]: restPositions[id] }));
+    window.setTimeout(() => setState(id, "idle"), reducedMotion ? 0 : 420);
+    if (completedId === id) setCompletedId(null);
+  };
+
+  const onPointerDown = (id: BioId, event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const rect = stage.getBoundingClientRect();
+    const current = viewPosition(id);
+    positionsRef.current = { ...positionsRef.current, [id]: current };
+    dragRef.current = {
+      id,
+      pointerId: event.pointerId,
+      grab: {
+        x: event.clientX - rect.left - current.x,
+        y: event.clientY - rect.top - current.y,
+      },
+      origin: { x: current.x, y: current.y },
+      moved: false,
     };
-    
-    setPositions(prev => ({
-      ...prev,
-      [id]: { ...prev[id], dragging: true }
-    }));
+    setState(id, "dragging");
   };
 
-  const handlePointerMove = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
-    if (!id || activeItem !== id || !positions[id].dragging) return;
-    
-    const newX = e.clientX - startPos.current.x;
-    const newY = e.clientY - startPos.current.y;
+  const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    let x = event.clientX - rect.left - drag.grab.x;
+    let y = event.clientY - rect.top - drag.grab.y;
+    if (distance({ x, y }, drag.origin) > TAP_SLOP) drag.moved = true;
 
-    setPositions(prev => ({
-      ...prev,
-      [id]: { ...prev[id], x: newX, y: newY }
-    }));
+    const magnet = layout.frame * MAGNET_RATIO * 0.5;
+    const objectCenter = { x: x + layout.size / 2, y: y + layout.size / 2 };
+    const dist = distance(objectCenter, center);
+    const attracted = dist < magnet;
 
-    checkIntersection(id);
+    if (attracted && !reducedMotion) {
+      const pull = 1 - dist / magnet;
+      x += (center.x - layout.size / 2 - x) * pull * 0.32;
+      y += (center.y - layout.size / 2 - y) * pull * 0.32;
+    }
+
+    const nextPos = { x, y };
+    const nextCenter = { x: x + layout.size / 2, y: y + layout.size / 2 };
+    const hit = layout.frame * HIT_RATIO * 0.5;
+    positionsRef.current = { ...positionsRef.current, [drag.id]: nextPos };
+    setPositions((current) => ({ ...current, [drag.id]: nextPos }));
+    setNearTarget(distance(nextCenter, center) < hit + 18);
   };
 
-  const handlePointerUp = (id: CapType, e: PointerEvent<HTMLDivElement>) => {
-    if (!id || activeItem !== id) return;
-    
-    e.currentTarget.releasePointerCapture(e.pointerId);
-
-    setPositions(prev => ({
-      ...prev,
-      [id]: { ...prev[id], dragging: false }
-    }));
-
-    if (hoveredItem === 'target') {
-      snapToCenter(id);
+  const onPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    const pos = positionsRef.current[drag.id];
+    const objectCenter = { x: pos.x + layout.size / 2, y: pos.y + layout.size / 2 };
+    const hit = layout.frame * HIT_RATIO * 0.5;
+    const inside = distance(objectCenter, center) <= hit;
+    dragRef.current = null;
+    if (!drag.moved || inside) {
+      snapToCenter(drag.id);
     } else {
-      returnToOrigin(id);
-    }
-
-    setActiveItem(null);
-    setHoveredItem(null);
-  };
-
-  const checkIntersection = (id: string) => {
-    if (!targetRef.current) return;
-    
-    const targetRect = targetRef.current.getBoundingClientRect();
-    const itemEl = itemRefs.current[id];
-    if (!itemEl) return;
-    
-    const itemRect = itemEl.getBoundingClientRect();
-    const itemCenterX = itemRect.left + itemRect.width / 2;
-    const itemCenterY = itemRect.top + itemRect.height / 2;
-    
-    const targetCenterX = targetRect.left + targetRect.width / 2;
-    const targetCenterY = targetRect.top + targetRect.height / 2;
-    
-    const dist = Math.hypot(targetCenterX - itemCenterX, targetCenterY - itemCenterY);
-    
-    if (dist < 120) {
-      setHoveredItem('target');
-    } else {
-      setHoveredItem(null);
+      returnHome(drag.id);
     }
   };
 
-  const snapToCenter = (id: CapType) => {
-    if(!id) return;
-    
-    // Reset any previously dropped item back to origin
-    if (droppedItem && droppedItem !== id) {
-       returnToOrigin(droppedItem);
+  const onKeyDown = (id: BioId, event: KeyboardEvent<HTMLButtonElement>) => {
+    const ids = BIO_CAPABILITIES.map((item) => item.id);
+    const index = ids.indexOf(id);
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = ids[(index + 1) % ids.length];
+      document.querySelector<HTMLButtonElement>(`[data-id="${next}"]`)?.focus();
     }
-    
-    const targetEl = targetRef.current;
-    const itemEl = itemRefs.current[id];
-    
-    if (targetEl && itemEl) {
-       const tRect = targetEl.getBoundingClientRect();
-       const iRect = itemEl.getBoundingClientRect();
-       
-       const iCenterX = iRect.left + iRect.width / 2;
-       const iCenterY = iRect.top + iRect.height / 2;
-       
-       const tCenterX = tRect.left + tRect.width / 2;
-       const tCenterY = tRect.top + tRect.height / 2;
-       
-       const dx = tCenterX - iCenterX;
-       const dy = tCenterY - iCenterY;
-       
-       setPositions(prev => ({
-         ...prev,
-         [id]: { x: prev[id].x + dx, y: prev[id].y + dy, dragging: false }
-       }));
+    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = ids[(index - 1 + ids.length) % ids.length];
+      document.querySelector<HTMLButtonElement>(`[data-id="${next}"]`)?.focus();
     }
-    
-    setDroppedItem(id);
-  };
-
-  const returnToOrigin = (id: CapType) => {
-    if(!id) return;
-    if(droppedItem === id) setDroppedItem(null);
-    setPositions(prev => ({
-      ...prev,
-      [id]: { x: 0, y: 0, dragging: false }
-    }));
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent, id: CapType) => {
-    if(e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      if (droppedItem === id) {
-        returnToOrigin(id);
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (completedId === id) {
+        returnHome(id);
       } else {
         snapToCenter(id);
       }
     }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      returnHome(id);
+    }
   };
 
-  // The active dropped item component
-  const ActiveXray = droppedItem ? CAPABILITIES[droppedItem].Xray : null;
+  const completed = BIO_CAPABILITIES.find((item) => item.id === completedId);
+  const nodes = [0, 36, 72, 108, 144, 180, 216, 252, 288, 324];
 
   return (
-    <div className="relative w-full h-full min-h-[600px] flex items-center justify-center overflow-visible">
-      {/* Orbit Rings */}
-      <div className="absolute w-[300px] md:w-[450px] h-[300px] md:h-[450px] border border-invitro-sage/20 rounded-full"></div>
-      <div className="absolute w-[450px] md:w-[650px] h-[450px] md:h-[650px] border border-invitro-sage/10 rounded-full"></div>
-      
-      {/* Central Target */}
-      <div 
-        ref={targetRef}
-        className={`absolute w-64 h-64 md:w-80 md:h-80 rounded-full border-2 flex flex-col items-center justify-center transition-all duration-500 z-10 bg-invitro-white/90 backdrop-blur-sm
-          ${hoveredItem === 'target' ? 'border-invitro-green scale-105 bg-invitro-sage/10' : 'border-invitro-sage border-dashed'}
-        `}
+    <div className="biology-shell">
+      <div
+        ref={stageRef}
+        className={`biology-stage${layout.stacked ? " is-stacked" : ""}`}
       >
-        {!droppedItem ? (
-          <div className="text-center animate-fade-in px-4">
-             <svg viewBox="0 0 100 100" fill="none" stroke="#1A4331" strokeWidth="3" className="w-12 h-12 md:w-16 md:h-16 mx-auto mb-4">
-                <path d="M50 10 C80 30 90 60 50 90 C10 60 20 30 50 10 Z" />
-                <circle cx="50" cy="60" r="15" fill="#87A987" stroke="none" />
-                <circle cx="50" cy="60" r="5" fill="#F7F5F0" stroke="none" />
-            </svg>
-            <h3 className="text-sm md:text-lg font-bold text-invitro-charcoal tracking-widest uppercase mb-2">INVITRO Bio-System</h3>
-            <p className="text-xs md:text-sm text-invitro-sage">Cultivate. Extract. Refine.<br/>Drag or Select an item.</p>
-          </div>
-        ) : (
-          <div className="text-center animate-fade-in px-6 w-full flex flex-col items-center justify-center h-full relative">
-            {ActiveXray && <ActiveXray className="absolute opacity-10 w-48 h-48 md:w-64 md:h-64 pointer-events-none" />}
-            <h3 className="text-lg md:text-xl font-bold text-invitro-green mb-3 z-10">{CAPABILITIES[droppedItem].label}</h3>
-            <p className="text-sm text-invitro-charcoal z-10">{CAPABILITIES[droppedItem].description}</p>
-          </div>
-        )}
+        <svg className="biology-frame" viewBox="0 0 654 654" aria-hidden="true">
+          <circle className="orbit-line" cx="327" cy="327" r="318" />
+          <circle className="orbit-line orbit-line-a" cx="327" cy="327" r="311" />
+          <circle className="orbit-line orbit-line-b" cx="327" cy="327" r="292" />
+          <circle className="orbit-dots" cx="327" cy="327" r="311" />
+          {nodes.map((deg) => {
+            const a = ((deg - 90) * Math.PI) / 180;
+            return (
+              <circle
+                key={deg}
+                className="orbit-node"
+                cx={327 + Math.cos(a) * 311}
+                cy={327 + Math.sin(a) * 311}
+                r="7"
+              />
+            );
+          })}
+        </svg>
+        <div
+          className="biology-target-slot"
+          style={{
+            left: center.x,
+            top: center.y,
+          }}
+        >
+          <CentralBioTarget
+            active={nearTarget || Boolean(completedId)}
+            completedId={completedId}
+            completedLabel={completed?.shortLabel}
+          />
+        </div>
+        {BIO_CAPABILITIES.map((item) => (
+          <DraggableBioObject
+            key={item.id}
+            capability={item}
+            state={states[item.id]}
+            x={viewPosition(item.id).x}
+            y={viewPosition(item.id).y}
+            size={layout.size}
+            reducedMotion={reducedMotion}
+            hidden={completedId === item.id && states[item.id] === "completed"}
+            onPointerDown={(event) => onPointerDown(item.id, event)}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerEnter={() => {
+              if (states[item.id] === "idle") setState(item.id, "hovered");
+            }}
+            onPointerLeave={() => {
+              if (states[item.id] === "hovered") setState(item.id, "idle");
+            }}
+            onKeyDown={(event) => onKeyDown(item.id, event)}
+          />
+        ))}
+        {!layout.stacked &&
+          BIO_CAPABILITIES.map((item) => {
+            const rest = restPositions[item.id];
+            return (
+              <span
+                key={`${item.id}-note`}
+                className="biology-annotation"
+                style={{ left: rest.x + layout.size / 2, top: rest.y - 18 }}
+              >
+                {item.annotation}
+              </span>
+            );
+          })}
       </div>
 
-      {/* Draggable Items */}
-      {Object.values(CAPABILITIES).map((cap) => {
-        const isDragging = positions[cap.id].dragging;
-        const isDropped = droppedItem === cap.id;
-        
-        return (
-          <div 
-            key={cap.id}
-            className={`absolute w-24 h-24 md:w-32 md:h-32 z-20 ${cap.positionClass}
-              ${!isDragging && !isDropped ? 'float-anim' : ''}
-              ${isDropped ? 'opacity-0 scale-50 pointer-events-none' : 'opacity-100'}
-            `}
-            style={{
-               transition: isDragging ? 'none' : 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-               transform: `translate(${positions[cap.id].x}px, ${positions[cap.id].y}px) scale(${isDragging ? 1.1 : 1})`,
-               zIndex: isDragging ? 30 : 20
-            }}
-          >
-            <div 
-              ref={el => { itemRefs.current[cap.id] = el }}
-              className={`absolute inset-0 flex flex-col items-center justify-center outline-none focus-visible:ring-4 ring-invitro-amber rounded-full bg-invitro-white/50 backdrop-blur-sm touch-none cursor-grab active:cursor-grabbing`}
-              tabIndex={0}
-              onPointerDown={(e) => handlePointerDown(cap.id as CapType, e)}
-              onPointerMove={(e) => handlePointerMove(cap.id as CapType, e)}
-              onPointerUp={(e) => handlePointerUp(cap.id as CapType, e)}
-              onPointerCancel={(e) => handlePointerUp(cap.id as CapType, e)}
-              onKeyDown={(e) => handleKeyDown(e, cap.id as CapType)}
-              role="button"
-              aria-label={`Select ${cap.label}`}
-            >
-              <cap.Icon className="w-16 h-16 md:w-20 md:h-20 text-invitro-green drop-shadow-sm pointer-events-none" />
-              <span className="text-[10px] md:text-xs font-bold text-invitro-charcoal text-center mt-2 pointer-events-none bg-invitro-white/80 px-2 py-1 rounded shadow-sm">
-                {cap.label}
-              </span>
-            </div>
+      <div className="biology-fallback">
+        <p className="biology-fallback-lead">
+          Four laboratory practices. Drag an object into the center, tap it, or use the keyboard.
+        </p>
+        <ul className="biology-fallback-list">
+          {BIO_CAPABILITIES.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className={completedId === item.id ? "is-current" : undefined}
+                onClick={() =>
+                  completedId === item.id ? returnHome(item.id) : snapToCenter(item.id)
+                }
+              >
+                {item.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {completed ? (
+          <div className="biology-reveal" role="status">
+            <p>{completed.description}</p>
+            <button type="button" className="text-button" onClick={() => returnHome(completed.id)}>
+              Reset composition
+            </button>
           </div>
-        );
-      })}
+        ) : null}
+      </div>
     </div>
   );
 }

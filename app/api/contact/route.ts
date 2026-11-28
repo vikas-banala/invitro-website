@@ -15,7 +15,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const webhookUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL;
+    const webhookUrl = process.env.GOOGLE_SHEET_WEBHOOK_URL?.trim();
     if (!webhookUrl) {
       return NextResponse.json(
         { error: 'Form storage is not configured yet. Please email invitrolifescience@gmail.com directly.' },
@@ -25,14 +25,33 @@ export async function POST(req: Request) {
 
     const res = await fetch(webhookUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ name, email, company, message }),
-      redirect: 'follow',
+      redirect: 'manual',
     });
 
+    // Google Apps Script executes doPost and responds with 302 to script.googleusercontent.com
+    if (res.status === 302 || res.status === 301) {
+      const location = res.headers.get('location') || '';
+      if (location.includes('accounts.google.com')) {
+        return NextResponse.json(
+          { error: 'Google Sheet access is restricted. In Apps Script, set "Who has access" to "Anyone".' },
+          { status: 502 }
+        );
+      }
+      if (location.includes('script.googleusercontent.com')) {
+        const finalRes = await fetch(location, { method: 'GET' });
+        if (finalRes.ok) {
+          return NextResponse.json({ ok: true });
+        }
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     if (!res.ok) {
+      console.error('Google Sheet webhook error:', res.status, await res.text().catch(() => ''));
       return NextResponse.json(
-        { error: 'Failed to save message. Please email invitrolifescience@gmail.com.' },
+        { error: `Failed to save message (HTTP ${res.status}). Please email invitrolifescience@gmail.com.` },
         { status: 502 }
       );
     }

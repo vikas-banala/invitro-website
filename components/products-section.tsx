@@ -1,31 +1,24 @@
-"use client";
-
-import { PRODUCTS } from "@/lib/biology";
-import { useInView } from "@/lib/use-in-view";
-
-export function ProductsSection() {
-  const { ref, visible } = useInView<HTMLElement>();
+export default function ProductsSection() {
+  const products = [
+    'Botanical Oils',
+    'Functional Powders',
+    'Mushroom Extracts',
+    'Nano Gel Formulations',
+    'Purified Active Compounds'
+  ];
 
   return (
-    <section
-      ref={ref}
-      id="products"
-      className={`content-section products${visible ? " is-visible" : ""}`}
-    >
-      <div className="section-kicker">Products</div>
-      <h2>Materials for partners, not prescriptions.</h2>
-      <p className="section-copy">
-        INVITRO supplies biological ingredients and intermediates. We do not
-        market medicines or make therapeutic claims.
-      </p>
-      <ul className="product-list">
-        {PRODUCTS.map((product) => (
-          <li key={product.name}>
-            <h3>{product.name}</h3>
-            <p>{product.copy}</p>
-          </li>
-        ))}
-      </ul>
+    <section id="products" className="py-24 bg-invitro-charcoal text-invitro-white">
+      <div className="container mx-auto px-6 text-center">
+        <h2 className="text-4xl font-bold mb-16 text-invitro-amber">Products & Output</h2>
+        <ul className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto text-lg md:text-xl">
+          {products.map(product => (
+            <li key={product} className="py-4 border-b border-invitro-sage/30 text-invitro-white/90">
+              {product}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }

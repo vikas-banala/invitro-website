@@ -1,12 +1,12 @@
 'use client';
-import { InteractiveBiology } from './interactive-biology';
+import InteractiveBiology from './interactive-biology';
 
-export function HeroSection() {
+export default function HeroSection() {
   return (
     <section className="relative w-full min-h-screen bg-invitro-white overflow-hidden flex flex-col items-center justify-center pt-20">
       {/* Background ambient motion (reduced motion respected in globals.css) */}
       <div className="absolute inset-0 z-0 ambient-bg opacity-30"></div>
-
+      
       {/* Content Layer */}
       <div className="z-10 text-center px-6 max-w-4xl mx-auto mt-8 md:mt-16 mb-12 animate-fade-in-up">
         <h1 className="text-4xl md:text-6xl font-bold text-invitro-charcoal mb-6 tracking-tight">

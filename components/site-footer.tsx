@@ -6,7 +6,10 @@ export default function SiteFooter() {
       <div className="container mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-8">
         <div>
           <h2 className="text-xl font-bold tracking-wider text-invitro-green mb-4">INVITRO</h2>
-          <p className="text-sm text-invitro-sage">Cultivating the Future of Natural Science.</p>
+          <p className="text-sm text-invitro-sage mb-3">Cultivating the Future of Natural Science.</p>
+          <a href="mailto:invitrolifescience@gmail.com" className="text-sm text-invitro-amber hover:underline">
+            invitrolifescience@gmail.com
+          </a>
         </div>
         <div>
           <h3 className="font-semibold mb-4 text-invitro-amber">Capabilities</h3>

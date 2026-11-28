@@ -1,6 +1,6 @@
 export default function ProductsSection() {
   const products = [
-    'Botanical Oils',
+    'Value Compound Extraction',
     'Functional Powders',
     'Mushroom Extracts',
     'Nano Gel Formulations',

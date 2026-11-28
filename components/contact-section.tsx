@@ -1,8 +1,21 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function ContactSection() {
   const [submitted, setSubmitted] = useState(false);
+  const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const onEnquire = (event: Event) => {
+      const subject = (event as CustomEvent<string>).detail;
+      if (!subject) return;
+      setSubmitted(false);
+      setMessage(`Enquiry regarding: ${subject}\n\n`);
+      document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
+    };
+    window.addEventListener('invitro:enquire', onEnquire);
+    return () => window.removeEventListener('invitro:enquire', onEnquire);
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,7 +51,7 @@ export default function ContactSection() {
             </div>
             <div>
               <label htmlFor="message" className="block text-sm font-medium mb-2 text-invitro-white">Message</label>
-              <textarea required id="message" rows={4} className="w-full px-4 py-3 bg-invitro-white/10 border border-invitro-sage/30 rounded focus:outline-none focus:border-invitro-amber text-invitro-white"></textarea>
+              <textarea required id="message" rows={4} value={message} onChange={(e) => setMessage(e.target.value)} className="w-full px-4 py-3 bg-invitro-white/10 border border-invitro-sage/30 rounded focus:outline-none focus:border-invitro-amber text-invitro-white"></textarea>
             </div>
             <button type="submit" className="w-full bg-invitro-amber text-invitro-charcoal font-bold py-3 px-6 rounded hover:bg-white transition-colors focus-visible:ring-4 focus-visible:ring-invitro-sage outline-none">
               Send Message

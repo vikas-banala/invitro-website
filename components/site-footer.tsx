@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function SiteFooter() {
   return (
     <footer className="bg-invitro-charcoal text-invitro-white py-12 border-t border-invitro-sage/20">
@@ -9,10 +11,10 @@ export default function SiteFooter() {
         <div>
           <h3 className="font-semibold mb-4 text-invitro-amber">Capabilities</h3>
           <ul className="space-y-2 text-sm text-invitro-sage">
-            <li>Plant Tissue Culture</li>
-            <li>Mushroom Cultivation</li>
-            <li>Botanical Oils</li>
-            <li>Nano Gel + Extracts</li>
+            <li><Link href="/plant-tissue-culture" className="hover:text-invitro-white transition-colors">Plant Tissue Culture</Link></li>
+            <li><Link href="/mushroom-cultivation" className="hover:text-invitro-white transition-colors">Mushroom Cultivation</Link></li>
+            <li><Link href="/extraction" className="hover:text-invitro-white transition-colors">Value Compound Extraction</Link></li>
+            <li><Link href="/nano-gel" className="hover:text-invitro-white transition-colors">Nano Gel Technology</Link></li>
           </ul>
         </div>
         <div>

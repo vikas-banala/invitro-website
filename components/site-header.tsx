@@ -13,11 +13,11 @@ export default function SiteHeader() {
   }, []);
 
   const navLinks = [
-    { name: 'About', href: '#about' },
-    { name: 'Capabilities', href: '#capabilities' },
-    { name: 'Research', href: '#research' },
-    { name: 'Products', href: '#products' },
-    { name: 'Contact', href: '#contact' }
+    { name: 'About', href: '/#about' },
+    { name: 'Capabilities', href: '/#capabilities' },
+    { name: 'Research', href: '/#research' },
+    { name: 'Products', href: '/#products' },
+    { name: 'Contact', href: '/#contact' }
   ];
 
   return (

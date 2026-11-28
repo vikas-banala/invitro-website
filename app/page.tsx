@@ -33,7 +33,7 @@ export default function Home() {
         <ul>
           <li>Plant Tissue Culture</li>
           <li>Mushroom Cultivation</li>
-          <li>Botanical Oils</li>
+          <li>Value Compound Extraction</li>
           <li>Nano Gel + Extracts</li>
         </ul>
       </div>

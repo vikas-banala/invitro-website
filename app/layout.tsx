@@ -9,7 +9,7 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://invitro.lab"),
+  metadataBase: new URL("https://invitrolifesciences.com"),
   title: "INVITRO | Plant Science, Mycology & Natural Compounds",
   description:
     "INVITRO cultivates plant tissue, mushrooms, botanical oils, and nano-gel extracts as high-value biological materials under controlled laboratory conditions.",

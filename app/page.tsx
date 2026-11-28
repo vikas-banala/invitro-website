@@ -15,8 +15,20 @@ export default function Home() {
         Skip to content
       </a>
       <SiteHeader />
-      <main>
+      <main className="min-h-screen bg-invitro-white selection:bg-invitro-sage selection:text-invitro-white">
         <HeroSection />
+
+        {/* Keyboard accessible list for capabilities fallback */}
+        <div className="sr-only">
+          <h2>Our Core Capabilities</h2>
+          <ul>
+            <li>Plant Tissue Culture</li>
+            <li>Mushroom Cultivation</li>
+            <li>Botanical Oils</li>
+            <li>Nano Gel + Extracts</li>
+          </ul>
+        </div>
+
         <AboutSection />
         <CapabilitiesSection />
         <ProcessSection />
